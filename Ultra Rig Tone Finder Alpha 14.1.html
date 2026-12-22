@@ -1,0 +1,1343 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Ultra Rig Tone Finder</title>
+<meta name="claude:search" content="A guitar tone finder that builds a pedal and amp signal chain for a sound or song you describe, with scenes for verse, chorus and solo. Pick a tone, read the chain as pedal modules, copy it as text and save tones to a personal library. Similar to a rig or preset builder for modelers.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+  /* Layout: single column "rack" — input panel on top, signal chain below as a vertical patch cable of pedal modules. */
+  :root{
+    --bg:#eef0f3; --panel:#ffffff; --panel2:#e4e8ee; --line:#cfd5de;
+    --fg:#171b22; --muted:#5d6675; --accent:#353599; --accent-ink:#ffffff; --good:#1a7f4b; --bad:#c92a3a;
+    --display:"Space Grotesk",system-ui,sans-serif; --body:"Inter",system-ui,sans-serif; --mono:"JetBrains Mono",ui-monospace,monospace;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --bg:#12151a; --panel:#1a1f27; --panel2:#232a34; --line:#2f3743;
+      --fg:#e8ebf0; --muted:#98a2b3; --accent:#353599; --accent-ink:#1b0d04; --good:#4cd694; --bad:#ff6b7a; color-scheme:dark;
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#12151a; --panel:#1a1f27; --panel2:#232a34; --line:#2f3743;
+    --fg:#e8ebf0; --muted:#98a2b3; --accent:#353599; --accent-ink:#1b0d04; --good:#4cd694; --bad:#ff6b7a; color-scheme:dark;
+  }
+  *{box-sizing:border-box}
+  body{background:var(--bg);color:var(--fg);font:15px/1.55 var(--body)}
+  .wrap{max-width:900px;margin:0 auto;padding-block:28px 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+  h1{font:700 30px/1.15 var(--display);margin:0 0 6px;text-wrap:balance}
+  h1 em{font-style:normal;color:var(--accent)}
+  .sub{color:var(--muted);margin:0 0 22px;max-width:62ch;white-space:pre-line}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}
+  .field{min-width:0;margin-bottom:14px}
+  label,.lbl{display:block;font:600 11px/1 var(--body);text-transform:uppercase;letter-spacing:.09em;color:var(--muted);margin-bottom:7px}
+  input,select,textarea{width:100%;background:var(--panel2);color:var(--fg);border:1px solid var(--line);border-radius:7px;padding:10px 12px;font:inherit}
+  textarea{min-height:64px;resize:vertical}
+  :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  button{font:600 14px var(--body);cursor:pointer;border-radius:7px;border:1px solid var(--line);background:var(--panel2);color:var(--fg);padding:10px 14px}
+  button.go{background:var(--accent);color:var(--accent-ink);border-color:transparent;font-size:16px;padding:13px 18px;width:100%}
+  button:disabled{opacity:.6;cursor:default}
+  .bar-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:6px}
+  .bar-actions .go{flex:1 1 220px;width:auto}
+  details{margin:4px 0 14px}
+  summary{cursor:pointer;font-weight:600;color:var(--accent)}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+  .chip{font:500 12px var(--mono);background:var(--panel2);border:1px solid var(--line);border-radius:5px;padding:3px 8px;color:var(--muted)}
+  .chipgroup{margin-top:10px}
+  .chipgroup b{font:600 11px var(--body);text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+  .note{font-size:13px;color:var(--muted);margin-top:8px}
+  #status{margin-top:12px;font-size:14px;min-height:1.4em}
+  #status.err{color:var(--bad)} #status.ok{color:var(--good)}
+  .empty{margin-top:22px;border:1px dashed var(--line);border-radius:10px;padding:26px;color:var(--muted);text-align:center}
+  .head{margin-top:22px}
+  .head h2{font:700 22px var(--display);margin:0 0 4px}
+  .head p{margin:6px 0}
+  .head details{margin:10px 0 0}
+  .head details .note{margin:4px 0}
+  .chain{margin-top:18px;display:flex;flex-direction:column;gap:0;position:relative}
+  .mod{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;min-width:0}
+  .mod.off{opacity:.55}
+  .cable{height:18px;width:2px;background:var(--accent);margin-left:30px;opacity:.7}
+  .mh{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .idx{font:500 13px var(--mono);background:var(--accent);color:var(--accent-ink);border-radius:5px;padding:2px 7px}
+  .nm{font:700 18px var(--display)}
+  .tag{font:600 10px var(--body);letter-spacing:.09em;text-transform:uppercase;border:1px solid var(--line);color:var(--muted);border-radius:4px;padding:2px 7px}
+  .tag.warn{color:var(--bad);border-color:var(--bad)}
+  .knobs{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px 18px;margin:12px 0 8px}
+  .kl{display:flex;justify-content:space-between;font-size:12px;color:var(--muted)}
+  .kl b{font-family:var(--mono);color:var(--fg);font-weight:500}
+  .track{height:6px;border-radius:3px;background:var(--panel2);margin-top:4px;overflow:hidden}
+  .track i{display:block;height:100%;background:var(--accent)}
+  .why{font-size:14px;color:var(--muted);margin:0}
+  .getir{margin:10px 0 0;font-size:14px}
+  .getir a{color:var(--accent);font-weight:600}
+  .irpick{margin:10px 0 0;font-size:14px;background:var(--panel2);border-radius:6px;padding:8px 10px}
+  .side{margin-top:18px;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+  .side h3{font:700 15px var(--display);margin:0 0 6px}
+  .side ul{margin:0;padding-left:18px}
+  .side li{margin:3px 0;font-size:14px}
+  .stop{display:none}
+  .fbpanel{margin-top:14px}
+  .fbchips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0}
+  .fbchip{font:500 13px var(--body);padding:6px 11px}
+  .fbchip.on{background:var(--accent);color:var(--accent-ink);border-color:transparent}
+  .u{font-family:var(--mono);color:var(--muted);font-weight:500;margin-left:2px}
+  .uv{color:var(--bad);font:600 11px var(--mono);margin-left:3px;cursor:help}
+  .seg{position:relative;display:inline-flex;max-width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:3px;gap:3px}
+  .seg input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
+  .seg label{margin:0;padding:9px 16px;border-radius:6px;cursor:pointer;font:600 13px var(--body);text-transform:none;letter-spacing:0;color:var(--muted);white-space:nowrap}
+  .seg input:checked + label{background:var(--accent);color:var(--accent-ink)}
+  .seg input:focus-visible + label{outline:2px solid var(--accent);outline-offset:2px}
+  .share{display:flex;align-items:center;gap:8px;margin:12px 0 0;font:500 13px var(--body);text-transform:none;letter-spacing:0;color:var(--muted);cursor:pointer}
+  .share input{width:auto;margin:0;padding:0;accent-color:var(--accent)}
+  .library{margin-top:36px}
+  .libhead{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  .libhead h2{font:700 22px var(--display);margin:0}
+  .library .note{margin:6px 0 0}
+  .libtools{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:14px 0}
+  .libtools input[type=search]{flex:1 1 220px;min-width:0;width:auto}
+  .libtools .seg label{padding:7px 12px}
+  .libgrid{display:flex;flex-direction:column;gap:10px}
+  .lib-item{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;min-width:0;display:grid;gap:6px}
+  .li-top{display:flex;gap:4px 10px;align-items:center;flex-wrap:wrap}
+  .li-title{font:700 16px var(--display);overflow-wrap:anywhere}
+  .li-artist{color:var(--muted);overflow-wrap:anywhere}
+  .li-meta{font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+  .li-chain{font:500 12px/1.5 var(--mono);color:var(--muted);overflow-wrap:anywhere}
+  .li-actions{display:flex;gap:8px;margin-top:2px;flex-wrap:wrap}
+  .li-actions button{padding:6px 12px;font-size:13px}
+  button.danger.armed{color:var(--bad);border-color:var(--bad)}
+  .scenes{margin-top:18px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;min-width:0}
+  .scenes-h{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+  .scenes-h h3{font:700 15px var(--display);margin:0}
+  .scenes-h .note{margin:0}
+  .scenebar{display:flex;max-width:100%;overflow-x:auto;scrollbar-width:thin}
+  .scenebar .seg{flex-wrap:nowrap}
+  .scenebar .seg label{display:flex;align-items:center;gap:8px}
+  .scenebar .seg label kbd{font:500 11px var(--mono);opacity:.75}
+  .scenedesc{margin:10px 0 0;font-size:14px}
+  .scenedesc .chg-count{font:500 12px var(--mono);color:var(--muted);margin-left:6px}
+  .kl b.chg{color:var(--accent);font-weight:600}
+  .kl .was{font:500 11px var(--mono);color:var(--muted);text-decoration:line-through;margin-right:6px}
+  .mod.changed{border-color:var(--accent)}
+  .tag.scene{color:var(--accent);border-color:var(--accent)}
+  .addscenes{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:18px;border:1px dashed var(--line);border-radius:10px;padding:12px 14px}
+  .addscenes p{margin:0;flex:1 1 240px;font-size:14px;color:var(--muted)}
+  @media(prefers-reduced-motion:no-preference){.pulse{animation:p 1.2s ease-in-out infinite}@keyframes p{50%{opacity:.45}}}
+</style>
+
+<div class="wrap">
+  <h1>Ultra Rig <em>Tone Finder</em></h1>
+  <p class="sub" id="sub">Updated for UltraRig alpha 14.1 · Includes the eight new pedals introduced in alpha 14 and <strong>unlocks:</strong><br>Delay: Ping-Pong Delay, Dual Delay, Vintage Delay, Reverse Delay.<br>Reverb: Spring, Cloud.<br><br>Enter a song and the built-in AI rebuilds the original recorded guitar tone as a signal chain from the amps, pedals and effects in Ultra Rig. Remake by Ai Claude &amp; Gemini. Prompt By Josiel_M. Original Owner: Unknow</p>
+
+  <div class="panel">
+    <div class="field"><span class="lbl" id="modelbl">Find the tone of</span>
+      <div class="seg" role="radiogroup" aria-labelledby="modelbl">
+        <input type="radio" name="mode" id="mode-song" value="song" checked><label for="mode-song">A specific song</label>
+        <input type="radio" name="mode" id="mode-style" value="style"><label for="mode-style">A tone style</label>
+      </div>
+    </div>
+    <div class="grid" id="songfields">
+      <div class="field"><label for="song">Song</label><input id="song" value="Sultans of Swing" autocomplete="off"></div>
+      <div class="field"><label for="artist">Artist</label><input id="artist" value="Dire Straits" autocomplete="off"></div>
+    </div>
+    <div class="grid" id="stylefields" hidden>
+      <div class="field"><label for="tonestyle">Tone style</label>
+        <select id="tonestyle"></select>
+        <div class="note" id="stylehint"></div></div>
+      <div class="field"><label for="stylecustom">Describe it (optional)</label>
+        <input id="stylecustom" autocomplete="off" placeholder="e.g. tight and palm-muted, 90s feel"></div>
+    </div>
+    <div class="grid">
+      <div class="field"><label for="part" id="partlbl">Part of the song</label>
+        <select id="part">
+          <option>Overall / main rhythm tone</option>
+          <option>Lead / solo tone</option>
+          <option>Clean intro / verse</option>
+          <option>Heavy chorus / riff</option>
+        </select></div>
+      <div class="field"><label for="guitar">My guitar</label>
+        <select id="guitar">
+          <option>Not sure / skip</option>
+          <option>Strat-style (single coils)</option>
+          <option>Tele-style (single coils)</option>
+          <option>Les Paul / humbuckers</option>
+          <option>Superstrat (humbuckers)</option>
+          <option>Semi-hollow (e.g. 335)</option>
+          <option>Bass guitar</option>
+        </select></div>
+      <div class="field"><label for="detail">Detail</label>
+        <select id="detail">
+          <option value="simple">Simple (3 to 5 blocks)</option>
+          <option value="normal" selected>Normal</option>
+          <option value="detailed">Detailed, with alternatives</option>
+        </select></div>
+      <div class="field"><label for="accuracy">Accuracy</label>
+        <select id="accuracy">
+          <option value="max" selected>Max (research, build, check)</option>
+          <option value="fast">Quick (one pass)</option>
+        </select></div>
+      <div class="field"><label for="scenes">Scenes</label>
+        <select id="scenes">
+          <option value="0">Off (one tone)</option>
+          <option value="auto" selected>Auto (one per song part)</option>
+          <option value="2">2 scenes</option>
+          <option value="3">3 scenes</option>
+          <option value="4">4 scenes</option>
+        </select></div>
+    </div>
+
+    <details id="rigbox">
+      <summary>My gear and recording details (optional, makes the tone more accurate)</summary>
+      <div class="grid" style="margin-top:12px">
+        <div class="field"><label for="pickups">My pickups</label>
+          <select id="pickups">
+            <option>Not sure / skip</option>
+            <option>Single coils (vintage output)</option>
+            <option>Single coils (hot or noiseless)</option>
+            <option>P90s</option>
+            <option>Humbuckers (vintage / PAF style)</option>
+            <option>Humbuckers (high output)</option>
+            <option>Active pickups (EMG style)</option>
+          </select></div>
+        <div class="field"><label for="tuning">Strings and tuning</label>
+          <input id="tuning" autocomplete="off" placeholder="e.g. 10s, standard E, or 11s drop D"></div>
+        <div class="field" id="songinfofield"><label for="songinfo">Album, year, live or studio</label>
+          <input id="songinfo" autocomplete="off" placeholder="e.g. 1978 studio album, or the 1984 live version"></div>
+        <div class="field"><label for="recording">Cab, mic and room sound you want</label>
+          <input id="recording" autocomplete="off" placeholder="e.g. 4x12 V30, SM57, tight room, or direct"></div>
+      </div>
+      <div class="field"><label for="rig">Other gear notes</label>
+        <textarea id="rig" placeholder="e.g. Tele with a neck humbucker, I play at low volume through headphones, I like a little more bass"></textarea>
+        <div class="note">Pickups, tuning, cab and gear notes are saved in this browser. The album and year apply to the current song only.</div>
+      </div>
+    </details>
+
+    <details id="lib">
+      <summary>Ultra Rig blocks the AI can use</summary>
+      <div id="libchips"></div>
+      <div class="field" style="margin-top:14px">
+        <label for="extras">Your Captures and Cabinets (optional)</label>
+        <textarea id="extras" placeholder="Ultra Rig has 15 Captures and 8 Cabinets. Paste their names here, separated by commas or lines, so Claude can pick them."></textarea>
+        <div class="note">Saved in this browser only.</div>
+      </div>
+    </details>
+
+    <div class="bar-actions">
+      <button class="go" id="go">Find the tone</button>
+      <button id="stop" class="stop">Stop</button>
+      <button id="copyprompt" title="For ChatGPT, Gemini or any other AI">Copy prompt for another AI</button>
+    </div>
+    <div id="status" role="status"></div>
+  </div>
+
+  <div id="result"><div class="empty">Your signal chain will appear here, in order from guitar to output.</div></div>
+
+  <section class="library" id="library" aria-labelledby="libtitle">
+    <div class="libhead"><h2 id="libtitle">My library</h2><span class="note" id="libcount"></span></div>
+    <p class="note">Every tone you generate is saved here. Ask for a song or style you already have and the saved tone opens instead of a new one.</p>
+    <p class="note" id="libnote"></p>
+    <div class="libtools">
+      <input type="search" id="libsearch" placeholder="Search songs, styles or blocks" aria-label="Search the library" autocomplete="off">
+      <div class="seg" role="radiogroup" aria-label="Filter the library">
+        <input type="radio" name="libfilter" id="lf-all" value="all" checked><label for="lf-all">All</label>
+        <input type="radio" name="libfilter" id="lf-song" value="song"><label for="lf-song">Songs</label>
+        <input type="radio" name="libfilter" id="lf-style" value="style"><label for="lf-style">Styles</label>
+      </div>
+    </div>
+    <div id="liblist" class="libgrid"><div class="empty">Loading your library...</div></div>
+  </section>
+</div>
+
+<script>
+const LIBRARY = {
+  "Dynamics": ["Noise Gate","Smart Gate","Compressor"],
+  "Drive": ["Boost","Overdrive","TS9","Klon","Blues Drive","Tape Boost","Preamp Drive","Treble Booster","Bass Driver","B7K"],
+  "Distortion": ["DS-1","RAT","Big Muff","Fuzz Face"],
+  "Amp": ["Clean Amp","Brit Amp","Hi-Gain Amp"],
+  "Cab": ["Cab IR"],
+  "EQ": ["EQ","Hum Filter","Graphic EQ","Bass EQ"],
+  "Modulation": ["Chorus","Flanger","Phaser","Tremolo","Vibrato","Envelope Filter","Rotary","Obi Wah"],
+  "Pitch": ["Doubler","Pitch Shifter Pro","Whammy"],
+  "Delay": ["Delay","Ping-Pong Delay","Dual Delay","Reverse Delay","Vintage Delay"],
+  "Reverb": ["Hall","Room","Plate","Spring","Shimmer","Cloud","Drip Spring"]
+};
+/* ---------------------------------------------------------------------------
+   PARAMETER REGISTRY (units, ranges, verification)
+   No UltraRig manual or control list was available when this was written, so
+   only the controls in PARAM_DB are marked verified. Units are never guessed silently:
+     - A control is "verified" ONLY if it has an entry in PARAM_DB with verified:true.
+     - Everything else is shown with a red "?" meaning unit/range is unverified.
+   To verify a control, open it in Ultra Rig, read its real unit and range, then add:
+     PARAM_DB["Delay"] = { "Time": {unit:"ms", min:20, max:2000, verified:true},
+                           "Mix":  {unit:"%",  min:0,  max:100,  verified:true},
+                           "Level":{unit:"",   min:0,  max:10,   verified:true} };  // "" = genuinely unitless
+   Use the block name as the key, or "*" for a control name shared by all blocks.
+   --------------------------------------------------------------------------- */
+const AMP_CONTROLS = {
+  "Gain":    {unit:"%",  min:0,   max:100, integer:true, verified:true},
+  "Bass":    {unit:"%",  min:0,   max:100, integer:true, verified:true},
+  "Mid":     {unit:"%",  min:0,   max:100, integer:true, verified:true},
+  "Treble":  {unit:"%",  min:0,   max:100, integer:true, verified:true},
+  "Presence":{unit:"%",  min:0,   max:100, integer:true, verified:true},
+  "Level":   {unit:"dB", min:-30, max:6,   integer:true, verified:true}
+};
+const PCT = {unit:"%",  min:0,   max:100, integer:true, verified:true};
+const LVL = {unit:"dB", min:-30, max:6,   integer:true, verified:true};
+const CH = (list) => ({choices:list, verified:true});
+const OUT = CH(["Mono","Stereo"]);
+const RATE = (min, max) => ({unit:"Hz", min:min, max:max, step:0.01, verified:true});
+const MS = (min, max, o) => Object.assign({unit:"ms", min:min, max:max, integer:true, verified:true}, o || {});
+const dBr = (min, max, o) => Object.assign({unit:"dB", min:min, max:max, integer:true, verified:true}, o || {});
+const OS = CH(["Off","Normal","High"]);
+const SYNC_D = CH(["Free","1/4","1/8-","1/8","1/8T","1/16","1/2","1/4-","1/4T","1/16T"]);
+const SYNC_W = CH(["Free","1/4","1/8-","1/8","1/8T","1/16","1/2","1/4-","1/4T","1/16T","1 Bar","2 Bars","4 Bars"]);
+const LOWCUT = {unit:"Hz", min:0, max:800, integer:true, verified:true, note:"0 means Off"};
+const PCTX = (min,max) => ({unit:"%", min:min, max:max, integer:true, verified:true});
+const SPRING = {"Dwell":PCT, "Decay":PCT, "Tone":PCT,
+                "Springs":{unit:"", min:1, max:3, integer:true, verified:true, note:"number of springs: 1, 2 or 3"},
+                "Mix":PCT, "Level":dBr(-24,12), "Drip":PCT};
+const PARAM_DB = {
+  // Confirmed from the real Ultra Rig controls (whole numbers only).
+  // Amps
+  "Clean Amp":   AMP_CONTROLS,
+  "Brit Amp":    AMP_CONTROLS,
+  "Hi-Gain Amp": AMP_CONTROLS,
+  // Distortions
+  "DS-1":       {"Dist":PCT, "Tone":PCT, "Level":LVL, "Clean":PCT},
+  "RAT":        {"Dist":PCT, "Filter":PCT, "Level":LVL, "Clean":PCT},
+  "Big Muff":   {"Sustain":PCT, "Tone":PCT, "Level":LVL, "Clean":PCT},
+  "Fuzz Face":  {"Model":CH(["Fuzz Face","Tone Bender"]), "Fuzz":PCT, "Bias":PCT, "Tone":PCT, "Level":LVL, "Clean":PCT},
+  // Drives
+  "Boost":       {"Gain":{unit:"dB", min:-12, max:24, integer:true, verified:true}},
+  "Overdrive":   {"Drive":{unit:"dB", min:0, max:40, integer:true, verified:true},
+                  "Tone":{unit:"kHz", min:1, max:9, step:0.1, verified:true},
+                  "Level":{unit:"dB", min:-30, max:0, integer:true, verified:true},
+                  "Clean":PCT},
+  "TS9":         {"Drive":PCT, "Tone":PCT, "Level":LVL, "Clean":PCT},
+  "Klon":        {"Gain":PCT, "Treble":PCT, "Level":LVL, "Mix":PCT},
+  "Blues Drive": {"Drive":PCT, "Tone":PCT, "Level":LVL, "Clean":PCT},
+  // Dynamics (Release is entered in ms; 1 second = 1000 ms)
+  "Noise Gate":  {"Threshold":{unit:"dB", min:-90, max:0, integer:true, verified:true},
+                  "Release":{unit:"ms", min:5, max:1000, integer:true, verified:true}},
+  "Compressor":  {"Threshold":{unit:"dB", min:-50, max:0, integer:true, verified:true},
+                  "Ratio":{unit:":1", min:1, max:20, step:0.1, verified:true},
+                  "Attack":{unit:"ms", min:1, max:100, integer:true, verified:true},
+                  "Release":{unit:"ms", min:20, max:1000, integer:true, verified:true},
+                  "Level":{unit:"dB", min:-12, max:24, integer:true, verified:true},
+                  "Mix":PCT},
+  "Smart Gate":  {"Threshold":{unit:"dB", min:-90, max:-20, integer:true, verified:true},
+                  "Range":{unit:"dB", min:6, max:90, integer:true, verified:true, note:"how many dB the gate cuts, always a positive number"},
+                  "Release":{unit:"ms", min:20, max:1000, integer:true, verified:true},
+                  "Hush":PCT},
+  // EQ
+  "EQ":          {"Bass":dBr(-15,15), "Mid":dBr(-15,15),
+                  "Mid Freq":{unit:"Hz", min:200, max:5000, integer:true, verified:true},
+                  "Treble":dBr(-15,15)},
+  "Hum Filter":  {"Mains":{unit:"Hz", min:50, max:60, integer:true, verified:true, note:"mains frequency: 50 or 60"},
+                  "Depth":dBr(3,40,{note:"how many dB the filter cuts, always a positive number"}),
+                  "Width":{unit:"Hz", min:1, max:20, integer:true, verified:true},
+                  "Harmonics":{unit:"", min:1, max:4, integer:true, verified:true}},
+  "Graphic EQ":  {"50 Hz":dBr(-12,12), "125 Hz":dBr(-12,12), "315 Hz":dBr(-12,12),
+                  "800 Hz":dBr(-12,12), "2 kHz":dBr(-12,12), "5 kHz":dBr(-12,12),
+                  "Level":dBr(-12,12)},
+  "Bass EQ":     {"Bass":dBr(-15,15), "Low":dBr(-12,12), "Mid":dBr(-8,8),
+                  "High":dBr(-12,12), "Treble":dBr(-15,15), "Level":dBr(-15,15)},
+  // Modulation
+  "Chorus":      {"Model":CH(["Standard","Ensemble"]), "Output":OUT, "Rate":RATE(0.05,5), "Depth":PCT, "Mix":PCT},
+  "Flanger":     {"Rate":RATE(0.05,3), "Depth":PCT,
+                  "Feedback":{unit:"%", min:-90, max:90, integer:true, verified:true}, "Mix":PCT},
+  "Phaser":      {"Rate":RATE(0.05,5), "Depth":PCT,
+                  "Feedback":{unit:"%", min:0, max:90, integer:true, verified:true}},
+  "Tremolo":     {"Output":OUT, "Rate":RATE(0.5,15), "Depth":PCT, "Shape":PCT},
+  "Vibrato":     {"Output":OUT, "Rate":RATE(0.5,10), "Depth":PCT},
+  "Envelope Filter": {"Filter":CH(["LP","BP","HP","Wah"]), "Sweep":CH(["Up","Down"]),
+                  "Sensitivity":PCT,
+                  "Low Freq":{unit:"Hz", min:40, max:1000, integer:true, verified:true},
+                  "High Freq":{unit:"Hz", min:200, max:8000, integer:true, verified:true},
+                  "Resonance":PCT, "Decay":PCT, "Mix":PCT},
+  "Rotary":      {"Speed":CH(["Slow","Fast","Brake"]), "Drive":PCT,
+                  "Slow Rate":RATE(0.3,2), "Fast Rate":RATE(3,10),
+                  "Inertia":PCT, "Horn":PCT, "Distance":PCT, "Mix":PCT},
+  // Pitch
+  "Pitch Shifter Pro": {"Mode":CH(["Normal","High"]),
+                  "Semitones":{unit:"semitones", min:-12, max:12, integer:true, verified:true},
+                  "Cents":{unit:"cents", min:-50, max:50, integer:true, verified:true},
+                  "Mix":PCT, "Level":dBr(-30,12), "Window":MS(10,27), "Attack Sensitivity":PCT},
+  "Doubler":     {"Delay":MS(5,40),
+                  "Detune":{unit:"cents", min:-20, max:20, integer:true, verified:true},
+                  "Mix":PCT, "Level":dBr(-30,12)},
+  // New drives
+  "Tape Boost":  {"Oversampling":OS, "Gain":dBr(0,20), "Treble":PCT},
+  "Preamp Drive":{"Oversampling":OS, "Gain":PCT, "Bass":dBr(-15,15), "Treble":dBr(-15,15), "Level":LVL},
+  "Treble Booster":{"Oversampling":OS, "Gain":PCT, "Range":PCT, "Level":LVL},
+  "Bass Driver": {"Oversampling":OS, "Drive":PCT, "Blend":PCT, "Bass":dBr(-12,12), "Treble":dBr(-12,12), "Presence":PCT, "Level":LVL},
+  "B7K":         {"Oversampling":OS, "Drive":PCT, "Blend":PCT, "Bass":dBr(-12,12), "Mid":dBr(-12,12), "Treble":dBr(-12,12), "Level":LVL},
+  // New pitch and modulation
+  "Whammy":      {"Direction":CH(["Up","Down"]),
+                  "Interval":CH(["Detune","2nd","Minor 3rd","Major 3rd","4th","5th","6th","Octave","Octave + 5th","2 Octaves"]),
+                  "Position":PCT, "Rise":MS(0,2000), "Fall":MS(0,2000), "Mix":PCT, "Level":dBr(-24,12)},
+  "Obi Wah":     {"Rate":RATE(0.1,20), "Depth":PCT, "Freq":{unit:"Hz", min:150, max:2500, integer:true, verified:true},
+                  "Resonance":PCT, "Sync":SYNC_W, "Smooth":PCT, "Mix":PCT},
+  // Delays
+  "Delay":       {"Time":MS(10,2000), "Feedback":{unit:"%", min:0, max:95, integer:true, verified:true},
+                  "Mix":PCT, "Damping":{unit:"%", min:0, max:90, integer:true, verified:true}},
+  "Ping-Pong Delay": {"Time":MS(10,1000), "Feedback":PCTX(0,95), "Mix":PCT, "Damping":PCTX(0,90), "Sync":SYNC_D, "Low Cut":LOWCUT},
+  "Dual Delay":  {"Time":MS(10,1000), "Feedback":PCTX(0,95), "Mix":PCT, "Damping":PCTX(0,90), "Sync":SYNC_D, "Low Cut":LOWCUT, "R Time":PCTX(25,200)},
+  "Vintage Delay": {"Time":MS(10,600), "Feedback":PCTX(0,110), "Mix":PCT, "Tone":PCT, "Sync":SYNC_D, "Modulation":PCT},
+  "Reverse Delay": {"Time":MS(100,1000), "Feedback":PCTX(0,95), "Mix":PCT, "Damping":PCTX(0,90), "Sync":SYNC_D, "Low Cut":LOWCUT},
+  // Reverb
+  "Hall":        {"Size":PCT, "Decay":PCT, "Damping":PCT, "Predelay":MS(0,100), "Mix":PCT, "Level":dBr(-24,12), "Modulation":PCT},
+  "Plate":       {"Size":PCT, "Decay":PCT, "Damping":PCT, "Predelay":MS(0,100), "Mix":PCT, "Level":dBr(-24,12), "Modulation":PCT},
+  "Room":        {"Size":PCT, "Decay":PCT, "Damping":PCT, "Predelay":MS(0,100), "Mix":PCT, "Level":dBr(-24,12), "Early Reflections":PCT},
+  "Shimmer":     {"Size":PCT, "Decay":PCT, "Damping":PCT, "Interval":CH(["+12","+7","+19","-12"]),
+                  "Mix":PCT, "Level":dBr(-24,12), "Shimmer":PCT},
+  "Spring":      SPRING,
+  "Drip Spring": SPRING,
+  "Cloud":       {"Size":PCT, "Decay":PCT, "Damping":PCT, "Modulation":PCT, "Mix":PCT, "Level":dBr(-24,12)},
+  // Cabinet
+  "Cab IR":      {"Mix":PCT, "Level":dBr(-30,12),
+                  "Length":MS(0,85,{note:"0 means Full (the whole IR); 21 ms is typical for guitar cabs"})}
+};
+const ALLOWED_UNITS = ["dB","%","ms","s","Hz","kHz","BPM","semitones","cents","\u00b0"];
+// Conventional hints only. Always displayed as UNVERIFIED, never treated as fact.
+const UNIT_HINTS = {time:"ms","pre-delay":"ms",predelay:"ms",attack:"ms",release:"ms",mix:"%",feedback:"%",depth:"%",rate:"Hz",frequency:"Hz",freq:"Hz",threshold:"dB",decay:"s"};
+const dbLookup = (block,name) => {
+  const hit = o => o && Object.keys(o).find(k => k.toLowerCase() === String(name).toLowerCase());
+  const b = PARAM_DB[block], g = PARAM_DB["*"];
+  const kb = hit(b), kg = hit(g);
+  const e = kb ? b[kb] : (kg ? g[kg] : null);
+  return e && e.verified === true ? e : null;
+};
+// Accepts the new array format [{name,value,unit,verified}] and the old {Knob:5.5} map.
+function normSettings(b){
+  const raw = b.settings || [];
+  const arr = Array.isArray(raw) ? raw : Object.entries(raw).map(([name,value]) => ({name,value}));
+  return arr.filter(x => x && x.name != null).map(x => {
+    const v = dbLookup(b.block, x.name);
+    if(v && v.choices){
+      const str = String(x.value).trim();
+      const hit = v.choices.find(c => c.toLowerCase() === str.toLowerCase())
+        || v.choices.find(c => Number.isFinite(parseFloat(c)) && parseFloat(c) === parseFloat(str));
+      return {name:x.name, value:hit || x.value, unit:"", verified:!!hit, min:null, max:null};
+    }
+    if(v){
+      let val = x.value;
+      const num = parseFloat(val);
+      if(Number.isFinite(num)){
+        let n = v.integer ? Math.round(num) : num;
+        if(v.step) n = Math.round(num / v.step) * v.step;
+        if(Number.isFinite(v.min)) n = Math.max(v.min, n);
+        if(Number.isFinite(v.max)) n = Math.min(v.max, n);
+        val = v.step ? n.toFixed((String(v.step).split(".")[1] || "").length) : n;
+      }
+      return {name:x.name, value:val, unit:v.unit || "", verified:true,
+              min:Number.isFinite(v.min)?v.min:null, max:Number.isFinite(v.max)?v.max:null};
+    }
+    // The AI's own "verified" claim is ignored: only PARAM_DB can verify.
+    const ai = typeof x.unit === "string" ? x.unit.trim() : null;
+    const unit = (ai && ALLOWED_UNITS.includes(ai)) ? ai : (UNIT_HINTS[String(x.name).toLowerCase()] || "");
+    return {name:x.name, value:x.value, unit, verified:false, min:null, max:null};
+  });
+}
+const fmtSetting = s => `${s.value}${s.unit ? (s.unit === "%" || s.unit === ":1" || s.unit === "\u00b0" ? "" : " ") + s.unit : ""}${s.verified ? "" : " (unverified)"}`;
+const IR_LINK = "https://www.tone3000.com/outmodedelectronics";
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const store = {
+  get(k){ try{ return localStorage.getItem(k) || ""; }catch(e){ return ""; } },
+  set(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
+};
+
+$("libchips").innerHTML = Object.entries(LIBRARY).map(([c,l]) =>
+  `<div class="chipgroup"><b>${esc(c)}</b><div class="chips">${l.map(x=>`<span class="chip">${esc(x)}</span>`).join("")}</div></div>`).join("");
+$("extras").value = store.get("urtf_extras");
+$("extras").addEventListener("change", () => store.set("urtf_extras", $("extras").value));
+
+/* ---- Gear and recording details: saved in this browser (except the song-specific album/year note). ---- */
+const GEAR_IDS = ["pickups", "tuning", "recording", "rig"];
+GEAR_IDS.forEach(id => {
+  const saved = store.get("urtf_" + id);
+  if(saved){ if(id === "pickups"){ const o = [...$(id).options].find(x => x.value === saved || x.text === saved); if(o) $(id).value = o.value; } else $(id).value = saved; }
+  $(id).addEventListener("change", () => store.set("urtf_" + id, $(id).value));
+});
+const gv = id => ($(id).value || "").trim();
+function songInfoLine(){
+  const s = gv("songinfo");
+  return s && getMode() === "song" ? "\nRecording details from the user (album, year, live or studio): " + s : "";
+}
+function rigLines(){
+  const o = [];
+  if(!$("pickups").value.startsWith("Not sure")) o.push("User's pickups: " + $("pickups").value);
+  if(gv("tuning")) o.push("User's strings and tuning: " + gv("tuning"));
+  if(gv("recording")) o.push("Cab, mic and room sound the user wants: " + gv("recording"));
+  if(gv("rig")) o.push("Other gear notes from the user: " + gv("rig"));
+  return o.length ? "\n" + o.join("\n") : "";
+}
+const RIG_RULES = `- USER'S GEAR: adjust the patch for the user's pickups and tuning. Hot humbuckers need less amp Gain and a tighter low end than single coils; single coils usually need more Gain and a little less Treble to match a humbucker recording; P90s sit between the two; active pickups need less Gain still. Low or drop tunings need less Bass on the amp and often a Noise Gate or a tightening boost. If a cab, mic and room sound is given, use it for the Cab IR "ir_suggestion" and for the Reverb amount. Use "guitar_tips" for what to change on the guitar itself (pickup position, tone knob, pick attack) to get closer.
+`;
+function extraKey(){
+  const parts = [$("pickups").value.startsWith("Not sure") ? "" : $("pickups").value, gv("tuning"), gv("recording"), gv("rig"), getMode() === "song" ? gv("songinfo") : ""].map(normKey);
+  return parts.some(Boolean) ? "|gear:" + parts.join("~") : "";
+}
+
+const CUSTOM = "Custom (describe it)";
+const STYLES = [
+  {group:"Clean and light", items:[
+    ["Clean","bright, open and glassy, lots of headroom, no grit"],
+    ["Warm jazz clean","round and dark, smooth highs, light compression"],
+    ["Funk clean","tight and percussive, snappy attack, short decay"],
+    ["Country twang","bright and snappy, compressed, short slap delay"],
+    ["Surf","bright, spring reverb soaked, tremolo"],
+    ["Edge of breakup","clean until you dig in, then it starts to bite"]]},
+  {group:"Overdrive", items:[
+    ["Blues overdrive","smooth, touch-sensitive, warm mids, sings on sustain"],
+    ["Crunch","light to medium gain, chords stay clear, pick attack still cuts through"],
+    ["Classic rock","medium gain British-style amp, punchy mids, open and dynamic"],
+    ["Hard rock","fat, saturated, strong low mids, still articulate"]]},
+  {group:"Distortion and heavy", items:[
+    ["Punk","raw, fast, midrange-forward, minimal effects"],
+    ["Grunge","thick, fuzzy, loose lows, a bit sloppy on purpose"],
+    ["Thrash metal","tight, scooped, aggressive, fast palm-muted chugs"],
+    ["Modern high-gain","tight low end, saturated but defined, big sustain"],
+    ["Djent","very tight, gated, razor palm-muting, upper mids"],
+    ["Doom / stoner","heavy and loose, huge low end, slow and fuzzy"]]},
+  {group:"Fuzz and texture", items:[
+    ["Vintage fuzz","woolly and sputtery, cleans up with the guitar volume"],
+    ["Wall of sound","thick Big Muff style sustain, huge and smooth"],
+    ["Shoegaze","washed out fuzz, heavy modulation and reverb"],
+    ["Ambient / post-rock","clean to light drive, long delays, big reverb"],
+    ["Lo-fi","dull, wobbly, compressed, a bit broken"]]}
+];
+const STYLE_HINTS = {};
+STYLES.forEach(g => g.items.forEach(([n,h]) => { STYLE_HINTS[n] = h; }));
+const PARTS = {
+  song:["Overall / main rhythm tone","Lead / solo tone","Clean intro / verse","Heavy chorus / riff"],
+  style:["Rhythm and chords","Lead and solos","Single-note riffs","All-round setting"]
+};
+const SUBS = {
+  song:"Updated for UltraRig alpha 14.1 · Includes the eight new pedals introduced in alpha 14 and unlocks:\nDelay: Ping-Pong Delay, Dual Delay, Vintage Delay, Reverse Delay.\nReverb: Spring, Cloud.\n\nEnter a song and the built-in AI rebuilds the original recorded guitar tone as a signal chain from the amps, pedals and effects in Ultra Rig. Remake by Ai Claude & Gemini. Prompt By Josiel_M. Original Owner: Unknow",
+  style:"Pick a tone style, like crunch or fuzz, and Claude builds a signal chain for it from the amps, pedals and effects in Ultra Rig. It runs on your own Claude account, so there is no API key to paste."
+};
+const ALL_PARTS = "All (Intro, Main, Solo, End)";
+const SCENE_PARTS = ["Intro","Main","Solo","End"];
+const allPartsOn = () => getMode() === "song" && $("scenes").value !== "0" && $("part").value === ALL_PARTS;
+// With scenes on, a song's Part list gets an "All" choice that makes one scene per part.
+function refreshParts(scenesJustOn){
+  const m = getMode(), prev = $("part").value;
+  const withAll = m === "song" && $("scenes").value !== "0";
+  const opts = (withAll ? [ALL_PARTS] : []).concat(PARTS[m]);
+  $("part").innerHTML = opts.map(p => `<option>${esc(p)}</option>`).join("");
+  if(withAll && (scenesJustOn || !opts.includes(prev))) $("part").value = ALL_PARTS;
+  else if(opts.includes(prev)) $("part").value = prev;
+}
+const getMode = () => { const r = document.querySelector('input[name="mode"]:checked'); return r && r.value === "style" ? "style" : "song"; };
+function getStyle(){
+  const v = $("tonestyle").value, custom = $("stylecustom").value.trim();
+  if(v === CUSTOM) return {name:custom, hint:"", custom:""};
+  return {name:v, hint:STYLE_HINTS[v] || "", custom:custom};
+}
+function inputOk(){
+  if(getMode() === "song"){
+    if(!$("song").value.trim()){ setStatus("Enter a song first.", "err"); return false; }
+    return true;
+  }
+  if(!getStyle().name){ setStatus("Describe the style first.", "err"); return false; }
+  return true;
+}
+function updateStyleHint(){
+  $("stylehint").textContent = $("tonestyle").value === CUSTOM ? "Describe the sound in the box next to this." : (STYLE_HINTS[$("tonestyle").value] || "");
+}
+function setMode(save){
+  const m = getMode();
+  $("songfields").hidden = m !== "song";
+  $("stylefields").hidden = m !== "style";
+  if($("songinfofield")) $("songinfofield").hidden = m !== "song";
+  $("partlbl").textContent = m === "style" ? "Use it for" : "Part of the song";
+  refreshParts(false);
+  $("sub").textContent = SUBS[m];
+  if(save) store.set("urtf_mode", m);
+}
+$("tonestyle").innerHTML = STYLES.map(g => `<optgroup label="${esc(g.group)}">${g.items.map(([n]) => `<option>${esc(n)}</option>`).join("")}</optgroup>`).join("") + `<optgroup label="Your own"><option>${esc(CUSTOM)}</option></optgroup>`;
+$("tonestyle").value = "Crunch";
+$("tonestyle").addEventListener("change", updateStyleHint);
+document.querySelectorAll('input[name="mode"]').forEach(r => r.addEventListener("change", () => setMode(true)));
+if(store.get("urtf_mode") === "style") $("mode-style").checked = true;
+updateStyleHint();
+setMode(false);
+let runMode = "song";
+if(["0","auto","2","3","4"].includes(store.get("urtf_scenes"))) $("scenes").value = store.get("urtf_scenes");
+if(["max","fast"].includes(store.get("urtf_accuracy"))) $("accuracy").value = store.get("urtf_accuracy");
+$("accuracy").addEventListener("change", () => store.set("urtf_accuracy", $("accuracy").value));
+let scenesWas = $("scenes").value;
+refreshParts(true);
+$("scenes").addEventListener("change", () => {
+  store.set("urtf_scenes", $("scenes").value);
+  refreshParts(scenesWas === "0" && $("scenes").value !== "0");
+  scenesWas = $("scenes").value;
+});
+
+/* ---- Scenes: snapshots of one chain. The chain is scene 1; each later scene lists only what changes. ---- */
+function sceneRules(setting, isStyle, allParts){
+  const count = allParts
+    ? `Give exactly 4 scenes, in this order and named exactly "Intro", "Main", "Solo", "End". Intro is the song's intro guitar part, Main is the main rhythm tone used for most of the song, Solo is the lead or solo tone, and End is the outro or ending part. If the song has no distinct intro, solo or ending sound, make that scene the closest fit (it can stay close to Main), and say so in its description.`
+    : setting === "auto"
+    ? (isStyle ? "Give 2 to 4 scenes that a player of this style would switch between (for example Rhythm, Lead, Clean)." : "Give one scene for each guitar part of the song that needs a different sound (for example Intro, Verse, Chorus, Solo), 2 to 5 scenes in total.")
+    : `Give exactly ${setting} scenes.`;
+  return `
+SCENES: Ultra Rig can switch between scenes, which are snapshots of ONE chain. ${count}
+- "chain" holds every block that any scene uses, set up for scene 1. Scene 1 is ${allParts ? "Intro" : isStyle ? 'the "Use it for" setting above' : 'the "Part to match" above'}, and its "changes" is always [].
+- A block that only some scenes use goes in "chain" anyway, with "enabled": false if scene 1 does not use it.
+- Every later scene lists only what differs from "chain": {"block_index": the block's position in "chain" counting from 1, "enabled": true or false (only when it changes), "settings": [{"name","value"}] (only the controls that change, same names, units and ranges as in the chain)}.
+- Scenes cannot add, remove or reorder blocks, and cannot change a block's type.
+- Give each scene a short "name" (${isStyle ? "for example Rhythm, Lead, Clean" : "named after the song section, for example Verse, Chorus, Solo"}) and a one-sentence "description" of when to use it and what it changes.
+- Typical changes: a drive or boost on for leads, Level up 3 to 6 dB for solos, amp Gain down and reverb up for clean parts, a delay on for the solo.
+`;
+}
+const SCENE_SHAPE = ',"scenes":[{"name":"Verse","description":"","changes":[]},{"name":"Solo","description":"","changes":[{"block_index":2,"enabled":true},{"block_index":3,"settings":[{"name":"Level","value":3}]}]}]';
+function verifiedText(){
+  const verifiedLines = Object.entries(PARAM_DB).flatMap(([blk,ps]) => Object.entries(ps).filter(([,e]) => e && e.verified === true)
+    .map(([n,e]) => e.choices ? `- ${blk} / ${n}: one of ${e.choices.map(c => '"' + c + '"').join(", ")}, exactly as written, as a JSON string` : `- ${blk === "*" ? "(any block)" : blk} / ${n}: unit ${e.unit ? '"'+e.unit+'"' : "none (unitless)"}${Number.isFinite(e.min)&&Number.isFinite(e.max) ? `, range ${e.min} to ${e.max}` : ""}${e.note ? " (" + e.note + ")" : ""}${e.integer ? ", whole numbers only (no decimals)" : e.step ? `, in steps of ${e.step}${e.unit === ":1" ? " (give just the number, 4.0 means 4.0:1)" : ""}` : ""}`));
+  return verifiedLines.length ? `\nVERIFIED UltraRig controls (use exactly this unit and stay inside the range):\n${verifiedLines.join("\n")}\n` : "";
+}
+function buildScenesPrompt(d, setting, isStyle){
+  const chain = (d.chain || []).map((b, i) => ({position:i + 1, block:b.block, enabled:b.enabled !== false, settings:b.settings}));
+  const target = isStyle ? `Tone style: "${d.song || ""}"` : `Song: "${d.song || ""}"${d.artist ? " by " + d.artist : ""}`;
+  return `You are an expert guitar tone designer. The user plays through "Ultra Rig", a guitar amp and pedal simulator. Here is an existing chain for this tone. Add scenes to it.
+
+${target}
+Scene 1 is this chain exactly as it is.
+
+CHAIN:
+${JSON.stringify(chain)}
+${verifiedText()}${sceneRules(setting, isStyle).replace("- A block that only some scenes use goes in \"chain\" anyway, with \"enabled\": false if scene 1 does not use it.\n", "- You can only change blocks already in the chain. Blocks with \"enabled\": false can be turned on in a scene.\n")}
+Reply with ONLY valid JSON in this shape:
+{${SCENE_SHAPE.slice(1)}}`;
+}
+function cleanScenes(d){
+  if(!d || !Array.isArray(d.scenes)) return [];
+  const chain = d.chain || [];
+  const out = d.scenes.filter(s => s && typeof s === "object").slice(0, 8).map((s, i) => {
+    const changes = (Array.isArray(s.changes) ? s.changes : []).map(c => {
+      if(!c || typeof c !== "object") return null;
+      let idx = parseInt(c.block_index, 10);
+      if(!(idx >= 1 && idx <= chain.length) && c.block){
+        const f = chain.findIndex(b => b && String(b.block).toLowerCase() === String(c.block).toLowerCase());
+        idx = f >= 0 ? f + 1 : NaN;
+      }
+      if(!(idx >= 1 && idx <= chain.length)) return null;
+      const settings = (Array.isArray(c.settings) ? c.settings : []).filter(x => x && x.name != null).map(x => ({name:String(x.name), value:x.value}));
+      const r = {block_index:idx, settings};
+      if(typeof c.enabled === "boolean") r.enabled = c.enabled;
+      return (r.settings.length || "enabled" in r) ? r : null;
+    }).filter(Boolean);
+    return {name:String(s.name || ("Scene " + (i + 1))).slice(0, 40), description:String(s.description || ""), changes:i === 0 ? [] : changes};
+  });
+  return out.length >= 2 ? out : [];
+}
+const rawSettings = b => { const raw = b.settings || []; return (Array.isArray(raw) ? raw : Object.entries(raw).map(([name,value]) => ({name,value}))).filter(x => x && x.name != null).map(x => Object.assign({}, x)); };
+// The chain as it sounds in one scene (each scene's changes apply to scene 1's chain).
+function applyScene(d, si){
+  const sc = (d.scenes || [])[si];
+  return (d.chain || []).map((b, i) => {
+    const nb = Object.assign({}, b, {settings:rawSettings(b)});
+    if(!sc) return nb;
+    sc.changes.filter(c => c.block_index === i + 1).forEach(c => {
+      if(typeof c.enabled === "boolean") nb.enabled = c.enabled;
+      c.settings.forEach(cs => {
+        const k = String(cs.name).toLowerCase();
+        const hit = nb.settings.find(x => String(x.name).toLowerCase() === k);
+        if(hit) hit.value = cs.value; else nb.settings.push({name:cs.name, value:cs.value});
+      });
+    });
+    return nb;
+  });
+}
+// The chain for one scene, with what differs from the scene before it marked on each block.
+function sceneChain(d, si){
+  const cur = applyScene(d, si);
+  const prev = si > 0 ? applyScene(d, si - 1) : null;
+  return cur.map((nb, i) => {
+    nb._chg = {}; nb._was = {}; nb._en = null;
+    if(!prev) return nb;
+    const pb = prev[i];
+    if((nb.enabled !== false) !== (pb.enabled !== false)) nb._en = nb.enabled !== false;
+    const before = new Map(normSettings(pb).map(s => [String(s.name).toLowerCase(), s.value]));
+    normSettings(nb).forEach(s => {
+      const k = String(s.name).toLowerCase();
+      if(!before.has(k)) nb._chg[k] = true;
+      else if(String(before.get(k)) !== String(s.value)){ nb._chg[k] = true; nb._was[k] = before.get(k); }
+    });
+    return nb;
+  });
+}
+
+/* ---- Accuracy: research the original rig, build from it, then audit the draft against automatic checks. ---- */
+const ACCURACY_RULES = `- ACCURACY: fewer blocks is usually more accurate. Add a block only if it is clearly audible in the requested part. Never add a pedal, modulation or delay just because it is common. If the original rig had no drive pedal, use none. Map each real piece of gear to its closest Ultra Rig block (for example Tube Screamer = TS9, Klon Centaur = Klon, Blues Driver = Blues Drive, Boss DS-1 = DS-1, ProCo RAT = RAT, Big Muff = Big Muff, Fuzz Face or Tone Bender = Fuzz Face, Fender amps = Clean Amp, Marshall, Vox or Orange = Brit Amp, Mesa, 5150, Diezel or Bogner = Hi-Gain Amp).
+- GAIN STAGING (starting points, move them to match the recording): amp Gain about 10 to 30% for clean, 30 to 45% for edge of breakup, 45 to 65% for crunch, 65 to 90% for high gain. A drive pushing an amp usually sits at Drive 20 to 40% with Level near 0 dB. A tightening boost for high gain uses low drive (0 to 15%) with the pedal Level up. Lead tones are normally 3 to 6 dB louder than rhythm. Amp Bass, Mid and Treble sit near 50% when neutral; a scooped metal sound runs Mid 30 to 40%; a vintage British crunch runs Mid 60 to 75%.
+- TIME EFFECTS: if the tempo is known, work delay time out from it (quarter note = 60000 / BPM ms, dotted eighth = 0.75 x quarter, eighth = 0.5 x quarter). Slapback is 80 to 140 ms with Feedback 10 to 20%. A subtle reverb is Mix 8 to 15%, an obvious one 20 to 30%. Vintage chorus Rate is about 0.3 to 1 Hz; tremolo about 4 to 6 Hz.
+- Do not leave every control at a default-looking value; each setting should be justified by how the original sounds. Use a Noise Gate only for high gain or noisy fuzz, with Threshold about -60 to -45 dB.
+`;
+function buildAnalysisPrompt(){
+  const artist = $("artist").value.trim();
+  const guitar = $("guitar").value.startsWith("Not sure") ? "unknown" : $("guitar").value;
+  const all = allPartsOn();
+  return `You are a veteran guitar tech and tone researcher. Work out, as accurately as you can, the rig and signal chain behind the guitar sound of a recording. Use what you know from interviews, gear lists, live rigs and the recording itself. Do not guess to fill gaps: when you are not sure, say so.
+
+Song: "${$("song").value.trim()}"${artist ? " by " + artist : ""}
+Part to research: ${all ? "every guitar part: the intro, the main rhythm part, the solo and the ending. Note how the sound changes between them." : $("part").value}
+User's guitar: ${guitar}${rigLines()}${songInfoLine()}
+
+Think about: the guitar and pickup position used, strings and tuning, the amp model and the era of its voicing, where its gain and EQ were set, any pedals (and whether they were pushing the amp), the cab, mic and room, studio processing (compression, EQ, reverb, delay, doubling), and the tempo in BPM.
+
+Reply with ONLY valid JSON in this shape:
+{"guitar":"","pickup_position":"","tuning":"","amp":"","amp_settings":"what is known or likely","pedals":["each pedal and how it was used"],"cab_mic":"","studio_effects":"","tempo_bpm":0,"gain_level":"clean | edge of breakup | crunch | high gain | extreme","tonal_character":"2 sentences on how it sounds","part_differences":"${all ? "how the intro, main part, solo and ending differ in sound" : ""}","key_tone_traits":["what must be right for it to sound like the record"],"confidence":"high | medium | low","uncertainties":["anything you are unsure about"]}`;
+}
+function lint(d){
+  const issues = [];
+  const known = new Set(Object.values(LIBRARY).flat());
+  const extras = $("extras").value.toLowerCase();
+  const chain = (d.chain || []).filter(b => b && b.block);
+  const checkSetting = (b, x, where) => {
+    const e = dbLookup(b.block, x.name);
+    if(!PARAM_DB[b.block]) return;
+    if(!e){ issues.push(`${where}${b.block} has no control called "${x.name}".`); return; }
+    if(e.choices){
+      if(!e.choices.some(c => c.toLowerCase() === String(x.value).trim().toLowerCase())) issues.push(`${where}${b.block} / ${x.name} must be one of ${e.choices.join(", ")}, not "${x.value}".`);
+      return;
+    }
+    const num = parseFloat(x.value);
+    if(!Number.isFinite(num)) issues.push(`${where}${b.block} / ${x.name} needs a number.`);
+    else{
+      if(Number.isFinite(e.min) && (num < e.min || num > e.max)) issues.push(`${where}${b.block} / ${x.name} is ${num}, outside ${e.min} to ${e.max}.`);
+      if(e.integer && !Number.isInteger(num)) issues.push(`${where}${b.block} / ${x.name} must be a whole number, not ${num}.`);
+    }
+  };
+  chain.forEach(b => {
+    if(!known.has(b.block) && !extras.includes(String(b.block).toLowerCase())) issues.push(`"${b.block}" is not an Ultra Rig block.`);
+    const arr = rawSettings(b);
+    const def = PARAM_DB[b.block];
+    if(def){
+      const given = new Set(arr.map(x => String(x.name).toLowerCase()));
+      Object.keys(def).forEach(n => { if(!given.has(n.toLowerCase())) issues.push(`${b.block} is missing the control "${n}".`); });
+    }
+    arr.forEach(x => checkSetting(b, x, ""));
+    if(b.block === "Cab IR" && !b.ir_suggestion) issues.push("Cab IR is missing its ir_suggestion.");
+  });
+  const amps = ["Clean Amp","Brit Amp","Hi-Gain Amp"];
+  const idx = names => chain.findIndex(b => names.includes(b.block));
+  const ai = idx(amps), ci = idx(["Cab IR"]);
+  const ri = idx(["Hall","Room","Plate","Spring","Shimmer","Cloud","Drip Spring","Delay","Ping-Pong Delay","Dual Delay","Reverse Delay","Vintage Delay"]);
+  if(ai < 0 && !chain.some(b => /capture/i.test(b.block) || extras.includes(String(b.block).toLowerCase()))) issues.push("The chain has no amp.");
+  if(chain.filter(b => amps.includes(b.block)).length > 1) issues.push("The chain has more than one amp.");
+  if(ai >= 0 && ci >= 0 && ci < ai) issues.push("The Cab IR comes before the amp.");
+  if(ai >= 0 && ri >= 0 && ri < ai) issues.push("A reverb or delay comes before the amp; check that this is intended.");
+  if($("scenes").value !== "0"){
+    const sc = Array.isArray(d.scenes) ? d.scenes : [];
+    if(sc.length < 2) issues.push("Scenes were asked for, but fewer than 2 scenes came back.");
+    if(allPartsOn() && sc.map(x => x && x.name).join(",") !== SCENE_PARTS.join(",")) issues.push(`The scenes must be exactly ${SCENE_PARTS.join(", ")}, in that order.`);
+    sc.forEach((s, si) => (s && Array.isArray(s.changes) ? s.changes : []).forEach(c => {
+      const i = parseInt(c && c.block_index, 10);
+      const b = d.chain && d.chain[i - 1];
+      if(!b){ issues.push(`Scene "${s.name}" changes block ${c && c.block_index}, which is not in the chain.`); return; }
+      (Array.isArray(c.settings) ? c.settings : []).forEach(x => x && x.name != null && checkSetting(b, x, `Scene "${s.name}": `));
+    }));
+  }
+  return issues;
+}
+function reviewText(review, isStyle){
+  const draft = Object.assign({}, review.draft); delete draft.analysis; delete draft.refinements;
+  if(review.feedback){
+    const prior = review.prior || [];
+    const hasScenes = Array.isArray(review.draft.scenes) && review.draft.scenes.length;
+    return `
+YOU ARE NOW REVISING A PATCH THAT THE USER HAS PLAYED AND LISTENED TO.
+
+CURRENT PATCH:
+${JSON.stringify(draft)}
+
+WHAT THE USER HEARS (fix exactly this): ${review.feedback}
+${prior.length ? "ADJUSTMENTS ALREADY MADE EARLIER (keep them unless they conflict with the new request): " + prior.join("; ") + "\n" : ""}
+PROBLEMS FOUND BY AN AUTOMATIC CHECK (fix every one):
+${review.issues.length ? review.issues.map(x => "- " + x).join("\n") : "- none"}
+
+How to revise:
+1. Change ONLY what is needed to fix what the user hears. Keep every other block, setting, scene and the block order as they are.
+2. Turn the complaint into specific controls. Examples: too dark or dull = raise the amp Treble and Presence, raise drive Tone, check any EQ or cab choice; too bright or harsh = lower Treble and Presence, lower drive Tone; fizzy = lower the amp Gain and Presence; muddy or boomy = cut Bass, raise a low cut or add a tightening boost; thin = raise Bass and Mid, lower the boost Level; too much gain = lower amp Gain and drive Drive; not enough gain = the reverse; too much space = lower delay and reverb Mix.
+3. Move settings by a clear amount (usually 5 to 15 percentage points, or 2 to 4 dB), not by tiny steps.
+4. Stay inside every verified range and unit.${hasScenes ? "\n5. Keep the scenes, and keep their block_index values pointing at the right blocks." : ""}
+Say in "summary" what you changed and why, in one or two sentences, and update the affected "why" lines.
+
+`;
+  }
+  return `
+YOU ARE NOW AUDITING A DRAFT PATCH. Make it sound as close as possible to ${isStyle ? "the style" : "the original recording"}.
+
+DRAFT PATCH:
+${JSON.stringify(draft)}
+
+PROBLEMS FOUND BY AN AUTOMATIC CHECK (fix every one):
+${review.issues.length ? review.issues.map(x => "- " + x).join("\n") : "- none"}
+
+Audit it like this, then return the full corrected patch${$("scenes").value !== "0" ? ", scenes included" : ""}:
+1. Remove any block that is not audible in ${isStyle ? "this style" : "the original"}, and add any block that is missing and clearly needed.
+2. Check the gain staging: amp Gain, drive Level, and the balance between rhythm and lead.
+3. Check amp and EQ settings against the character (bright or dark, tight or loose, scooped or mid-heavy).
+4. Check every delay time, modulation rate and reverb amount against the tempo and the ${isStyle ? "style" : "recording"}.
+5. Check the block order, and that every control is inside its verified range and unit.${$("scenes").value !== "0" ? "\n6. Check each scene: it should change only what really changes in that part, and its block_index values must still point at the right blocks." : ""}
+Update "summary", "confidence_note" and each "why" so they match the final patch.
+
+`;
+}
+
+function buildPrompt(analysis, review){
+  const lib = Object.entries(LIBRARY).map(([c,l]) => `- ${c}: ${l.join(", ")}`).join("\n");
+  const extras = $("extras").value.trim();
+  const ex = extras ? `\nThe user also has these Captures and Cabinets (use the exact names if they fit): ${extras}\n` : "";
+  const verifiedLines = Object.entries(PARAM_DB).flatMap(([blk,ps]) => Object.entries(ps).filter(([,e]) => e && e.verified === true)
+    .map(([n,e]) => e.choices ? `- ${blk} / ${n}: one of ${e.choices.map(c => '"' + c + '"').join(", ")}, exactly as written, as a JSON string` : `- ${blk === "*" ? "(any block)" : blk} / ${n}: unit ${e.unit ? '"'+e.unit+'"' : "none (unitless)"}${Number.isFinite(e.min)&&Number.isFinite(e.max) ? `, range ${e.min} to ${e.max}` : ""}${e.note ? " (" + e.note + ")" : ""}${e.integer ? ", whole numbers only (no decimals)" : e.step ? `, in steps of ${e.step}${e.unit === ":1" ? " (give just the number, 4.0 means 4.0:1)" : ""}` : ""}`));
+  const verifiedTxt = verifiedLines.length ? `\nVERIFIED UltraRig controls (use exactly this unit and stay inside the range):\n${verifiedLines.join("\n")}\nThese blocks have exactly these controls and no others. Always give every one of them, never add or rename any:\n${Object.entries(PARAM_DB).filter(([blk]) => blk !== "*").map(([blk,ps]) => `- ${blk}: ${Object.keys(ps).join(", ")}`).join("\n")}\n` : "\nNo UltraRig control units or ranges have been verified yet.\n";
+  const detail = {simple:"Keep the chain short: 3 to 5 blocks.", normal:"Use as many blocks as the tone genuinely needs.", detailed:"Give a complete chain and several alternatives."}[$("detail").value];
+  const guitar = $("guitar").value.startsWith("Not sure") ? "unknown" : $("guitar").value;
+  const artist = $("artist").value.trim();
+  const isStyle = getMode() === "style";
+  const st = isStyle ? getStyle() : null;
+  const sceneSet = $("scenes").value, sceneOn = sceneSet !== "0";
+  const target = isStyle
+    ? `Tone style: "${st.name}"${st.hint ? " (" + st.hint + ")" : ""}${st.custom ? "\nUser's own description: " + st.custom : ""}\nUse it for: ${$("part").value}`
+    : `Song: "${$("song").value.trim()}"${artist ? " by " + artist : ""}\nPart to match: ${allPartsOn() ? "All parts of the song (Intro, Main, Solo, End), one scene each" : $("part").value}`;
+  return `You are an expert guitar tone designer. The user plays through "Ultra Rig", a guitar amp and pedal simulator. ${isStyle ? "Build a signal chain for a general TONE STYLE (not a specific song) using ONLY the blocks below." : "Recreate the tone of a specific song using ONLY the blocks below."} Never invent blocks that are not listed.
+
+ULTRA RIG BLOCKS:
+${lib}
+${ex}${verifiedTxt}
+Rules:
+- Use exact block names from the list.
+- Order the chain in realistic signal flow (typically Noise Gate, Compressor, Drive or Distortion, Amp, Cab, EQ, Modulation, Pitch, Delay, Reverb), unless ${isStyle ? "the style" : "the song's tone"} calls for something else.
+- Choose the amp closest to ${isStyle ? "the amps classically used for this style" : "the real amp on the recording"} (Clean Amp = Fender-style clean, Brit Amp = Marshall or Vox-style crunch, Hi-Gain Amp = modern high gain).
+- For the "Cab IR" block, add an "ir_suggestion" string saying what kind of cabinet or IR to load: speaker configuration (for example 4x12, 2x12, 1x12), speaker model (for example Greenback, V30, Alnico Blue, Jensen), open or closed back, and the microphone and position (for example SM57 on-axis, ribbon off-axis). Name ${isStyle ? "a classic cab for this style" : "the real cab used on the recording"} if you know it, and end with a short search phrase for finding a matching IR. Keep it to two sentences. Leave "ir_suggestion" out of every other block.
+- Give each block's settings as a list of objects: {"name","value","unit","verified"}. "value" is a JSON number. Controls marked "whole numbers only" above are always integers (e.g. 65, -6); controls with a step use that step (e.g. 4.5 kHz). Other controls may keep decimals (e.g. 25.5, 375.0).
+- Units: for any control listed under VERIFIED above, use exactly that unit and range. For every other control set "verified": false. Never state or assume a range or control name you cannot confirm. Do NOT default to a 0 to 10 scale.
+- "unit" must be one of: "dB", "%", "ms", "s", "Hz", "kHz", "BPM", "semitones", "cents", "\u00b0", "" (genuinely unitless, e.g. a plain knob position), or null if you do not know the unit. Use "" only when you are confident the control is unitless; otherwise use null. Use "kHz" instead of "Hz" for values of 1000 Hz or more only if that is how the control is shown; value and unit must agree (1.5 with "kHz", never 1500 with "kHz").
+- Common control names for blocks not listed above (Ultra Rig's real names may differ): Drive, Tone, Level, Mix, Time, Feedback, Rate, Depth, Decay.
+${isStyle ? `- Aim for the most typical, widely agreed version of this style. If players disagree, say so in "confidence_note". Put 2 to 3 variations in "alternatives" (for example tighter, brighter, more gain), each naming the block and control to change and by how much. "original_gear" is the typical gear for this style.` : `- If you are not sure what gear was used, say so in "confidence_note" and give your best approximation.`}
+- Keep each "why" to one or two sentences.
+${ACCURACY_RULES}${rigLines() ? RIG_RULES : ""}${sceneOn ? sceneRules(sceneSet, isStyle, allPartsOn()) : ""}${isStyle ? "" : analysis
+    ? "\nORIGINAL RIG ANALYSIS (already researched; build the patch from this and keep it consistent with it):\n" + JSON.stringify(analysis, null, 1) + "\n"
+    : "\nBefore answering, work out the original rig from what you know of the recording (guitar, pickups, amp and its settings, pedals, cab and mic, studio effects, tempo), then build the patch from that.\n"}
+${target}
+User's guitar: ${guitar}${rigLines()}${songInfoLine()}
+${detail}
+
+${review ? reviewText(review, isStyle) : ""}${isStyle ? 'For a style, put the style name in "song" and leave "artist" as an empty string.\n' : ""}Reply with ONLY valid JSON in this shape:
+{"song":"","artist":"","original_gear":"","summary":"2-3 sentences","confidence_note":"","guitar_tips":[""],"chain":[{"block":"exact name","category":"","enabled":true,"settings":[{"name":"Mix","value":25.5,"unit":"%","verified":false},{"name":"Time","value":375.0,"unit":"ms","verified":false}],"why":"","ir_suggestion":"only on the Cab IR block"}],"alternatives":[""],"playing_tips":[""]${sceneOn ? SCENE_SHAPE : ""}}`;
+}
+
+function setStatus(msg, cls, pulse){
+  const s = $("status"); s.textContent = msg; s.className = (cls || "") + (pulse ? " pulse" : "");
+}
+
+let last = null, sceneIdx = 0;
+function blockHtml(b, i, known, extras){
+  const ok = known.has(b.block) || extras.includes(String(b.block || "").toLowerCase());
+  const chg = b._chg || {}, was = b._was || {};
+  const knobs = normSettings(b).map(st => {
+    const n = parseFloat(st.value);
+    const k = String(st.name).toLowerCase();
+    const pct = (st.verified && st.min != null && st.max != null && st.max > st.min && !isNaN(n)) ? Math.max(0, Math.min(100, (n - st.min) / (st.max - st.min) * 100)) : null;
+    const unitHtml = st.unit ? `<span class="u">${st.unit === "%" || st.unit === ":1" || st.unit === "°" ? "" : " "}${esc(st.unit)}</span>` : "";
+    const uv = st.verified ? "" : `<span class="uv" title="Unit and range not verified against the real Ultra Rig control">?</span>`;
+    const wasHtml = chg[k] && k in was ? `<span class="was" title="Value in the previous scene">${esc(was[k])}</span>` : "";
+    return `<div><div class="kl"><span>${esc(st.name)}</span><span>${wasHtml}<b class="${chg[k] ? "chg" : ""}">${esc(st.value)}</b>${unitHtml}${uv}</span></div>${pct == null ? "" : `<div class="track"><i style="width:${pct}%"></i></div>`}</div>`;
+  }).join("");
+  const off = b.enabled === false;
+  const changed = b._en !== null && b._en !== undefined || Object.keys(chg).length > 0;
+  const enTag = b._en === true ? '<span class="tag scene">on in this scene</span>' : b._en === false ? '<span class="tag scene">off in this scene</span>' : "";
+  return (i ? '<div class="cable"></div>' : '') + `<div class="mod ${off ? "off" : ""} ${changed ? "changed" : ""}">
+    <div class="mh"><span class="idx">${i+1}</span><span class="nm">${esc(b.block)}</span>
+      <span class="tag">${esc(b.category || "")}</span>
+      ${off ? '<span class="tag warn">bypass</span>' : ''}${enTag}
+      ${ok ? '' : '<span class="tag warn">not in your list</span>'}</div>
+    ${knobs ? `<div class="knobs">${knobs}</div>` : ""}
+    <p class="why">${esc(b.why)}</p>${b.block === "Cab IR" && b.ir_suggestion ? `<p class="irpick"><b>Cab / IR to use:</b> ${esc(b.ir_suggestion)}</p>` : ""}${b.block === "Cab IR" ? `<p class="getir">Need a cab IR? <a href="${IR_LINK}" target="_blank" rel="noopener noreferrer">Find one on Tone3000</a></p>` : ""}</div>`;
+}
+function drawScene(){
+  const d = last; if(!d) return;
+  const known = new Set(Object.values(LIBRARY).flat());
+  const extras = $("extras").value.toLowerCase();
+  const scenes = d.scenes || [];
+  if(sceneIdx >= scenes.length) sceneIdx = 0;
+  const chain = scenes.length ? sceneChain(d, sceneIdx) : (d.chain || []);
+  $("chainbox").innerHTML = chain.map((b, i) => blockHtml(b, i, known, extras)).join("");
+  if(scenes.length){
+    document.querySelectorAll('input[name="scene"]').forEach(r => { r.checked = Number(r.value) === sceneIdx; });
+    const sc = scenes[sceneIdx];
+    const nChg = chain.reduce((a, b) => a + Object.keys(b._chg || {}).length + (b._en != null ? 1 : 0), 0);
+    $("scenedesc").innerHTML = `<b>${esc(sc.name)}</b>${sc.description ? " " + esc(sc.description) : ""}<span class="chg-count">${sceneIdx === 0 ? "first scene" : nChg + " change" + (nChg === 1 ? "" : "s") + " from " + esc(scenes[sceneIdx - 1].name)}</span>`;
+  }
+}
+function sceneText(d){
+  const scenes = d.scenes || [];
+  if(!scenes.length) return [];
+  const lines = ["", "SCENES"];
+  scenes.forEach((sc, si) => {
+    lines.push(`Scene ${si + 1}: ${sc.name}${sc.description ? " - " + sc.description : ""}${si ? " (changes from " + scenes[si - 1].name + ")" : ""}`);
+    if(si === 0){ lines.push("  Chain as listed above."); return; }
+    const ch = sceneChain(d, si);
+    let any = false;
+    ch.forEach((b, i) => {
+      const parts = [];
+      if(b._en === true) parts.push("ON"); else if(b._en === false) parts.push("OFF (bypass)");
+      normSettings(b).filter(s => (b._chg || {})[String(s.name).toLowerCase()]).forEach(s => parts.push(`${s.name} ${fmtSetting(s)}`));
+      if(parts.length){ any = true; lines.push(`  ${i + 1}. ${b.block}: ${parts.join(", ")}`); }
+    });
+    if(!any) lines.push("  Same as the previous scene.");
+  });
+  return lines;
+}
+function analysisHtml(d){
+  const an = d.analysis && typeof d.analysis === "object" ? d.analysis : null;
+  if(!an) return "";
+  const av = v => Array.isArray(v) ? v.join("; ") : String(v ?? "");
+  const rows = [["Guitar","guitar"],["Pickup position","pickup_position"],["Tuning","tuning"],["Amp","amp"],["Amp settings","amp_settings"],["Pedals","pedals"],["Cab and mic","cab_mic"],["Studio effects","studio_effects"],["Tempo (BPM)","tempo_bpm"],["Gain level","gain_level"],["Character","tonal_character"],["Between parts","part_differences"],["Must be right","key_tone_traits"],["Confidence","confidence"],["Unsure about","uncertainties"]]
+    .filter(([,k]) => an[k] != null && av(an[k]).trim() && av(an[k]).trim() !== "0")
+    .map(([l,k]) => `<p class="note"><b>${l}:</b> ${esc(av(an[k]))}</p>`).join("");
+  return rows ? `<details><summary>How the original rig was worked out</summary>${rows}</details>` : "";
+}
+function render(d){
+  d.scenes = cleanScenes(d);
+  last = d; sceneIdx = 0;
+  const list = a => (a && a.length) ? `<ul>${a.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>` : "";
+  const scenes = d.scenes;
+  const sceneHtml = scenes.length ? `<div class="scenes">
+      <div class="scenes-h"><h3>Scenes</h3><span class="note">One chain, ${scenes.length} snapshots. Switch with the tabs or keys 1 to ${scenes.length}.</span></div>
+      <div class="scenebar"><div class="seg" role="radiogroup" aria-label="Scene">${scenes.map((sc, i) =>
+        `<input type="radio" name="scene" id="scene-${i}" value="${i}"${i === 0 ? " checked" : ""}><label for="scene-${i}"><kbd>${i + 1}</kbd>${esc(sc.name)}</label>`).join("")}</div></div>
+      <p class="scenedesc" id="scenedesc"></p>
+    </div>` : (sample ? `<div class="addscenes"><p>This tone has one sound. Add scenes to switch between parts, like verse, chorus and solo, on the same chain.</p><button id="addscenes">Add scenes</button></div>` : "");
+  $("result").innerHTML = `
+    <div class="head panel">
+      <h2>${esc(d.song)}${d.artist ? ` <span style="color:var(--muted);font-weight:500">${esc(d.artist)}</span>` : ""}${runMode === "style" ? ' <span class="tag" style="vertical-align:middle">Tone style</span>' : ""}</h2>
+      <p>${esc(d.summary)}</p>
+      ${d.original_gear ? `<p><b>${runMode === "style" ? "Typical gear:" : "Original gear (likely):"}</b> ${esc(d.original_gear)}</p>` : ""}
+      ${d.confidence_note ? `<p class="note">${esc(d.confidence_note)}</p>` : ""}
+      ${analysisHtml(d)}
+    </div>
+    ${sceneHtml}
+    <div class="chain" id="chainbox"></div>
+    <p class="note">Guitar in, then each block in order, then output. Values are starting points; adjust by ear. A red <span class="uv">?</span> means the unit or range is unverified against the real Ultra Rig control.${scenes.length ? " In each scene, what changed from the scene before it is shown in color, with the old value crossed out." : ""}</p>
+    <div class="bar-actions"><button id="copychain">Copy chain as text</button><button id="regen" title="Throw this tone away and generate a new one from scratch"${sample ? "" : " disabled"}>Regenerate from scratch</button></div>
+    ${fbHtml(d)}
+    <div class="side">
+      ${(d.guitar_tips && d.guitar_tips.length) ? `<div class="panel"><h3>Guitar setup</h3>${list(d.guitar_tips)}</div>` : ""}
+      ${(d.playing_tips && d.playing_tips.length) ? `<div class="panel"><h3>Playing tips</h3>${list(d.playing_tips)}</div>` : ""}
+      ${(d.alternatives && d.alternatives.length) ? `<div class="panel"><h3>${runMode === "style" ? "Variations" : "Alternatives"}</h3>${list(d.alternatives)}</div>` : ""}
+    </div>`;
+  document.querySelectorAll('input[name="scene"]').forEach(r => r.addEventListener("change", () => { sceneIdx = Number(r.value) || 0; drawScene(); }));
+  drawScene();
+  if($("addscenes")) $("addscenes").onclick = addScenes;
+  document.querySelectorAll(".fbchip").forEach(b => b.addEventListener("click", () => b.classList.toggle("on")));
+  if($("fbgo")) $("fbgo").onclick = () => {
+    const picked = [...document.querySelectorAll(".fbchip.on")].map(b => b.dataset.fb);
+    const t = $("fbtext").value.trim();
+    const note = picked.concat(t ? [t] : []).join("; ");
+    if(!note){ setStatus("Pick one or type what you want changed first.", "err"); return; }
+    refine(note);
+  };
+  $("regen").onclick = () => { if(shown && shown.inp) applyInputs(shown.inp); findTone(true); };
+  $("copychain").onclick = () => {
+    const lines = [`${d.song}${d.artist ? " - " + d.artist : ""}`, d.summary || "", ""];
+    (d.chain || []).forEach((b,i) => {
+      const s = normSettings(b).map(st => `${st.name} ${fmtSetting(st)}`).join(", ");
+      lines.push(`${i+1}. ${b.block}${b.enabled === false ? " (bypass)" : ""}${s ? ": " + s : ""}${b.block === "Cab IR" ? (b.ir_suggestion ? " [Use: " + b.ir_suggestion + "]" : "") + " (find IRs: " + IR_LINK + ")" : ""}`);
+    });
+    copy(lines.concat(sceneText(d)).join("\n"), "Chain copied.");
+  };
+}
+document.addEventListener("keydown", e => {
+  if(!last || !last.scenes || !last.scenes.length || e.ctrlKey || e.metaKey || e.altKey) return;
+  const t = e.target;
+  if(t && (t.tagName === "INPUT" && t.type !== "radio" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
+  const n = parseInt(e.key, 10);
+  if(n >= 1 && n <= last.scenes.length){ sceneIdx = n - 1; drawScene(); }
+});
+async function addScenes(){
+  if(!sample || !last || ctl) return;
+  const d = last;
+  const setting = $("scenes").value === "0" ? "auto" : $("scenes").value;
+  ctl = new AbortController();
+  const btn = $("addscenes"); if(btn) btn.disabled = true;
+  $("go").disabled = true; $("stop").style.display = "inline-block";
+  setStatus("Adding scenes...", "", true);
+  try{
+    const r = await sample.json(buildScenesPrompt(d, setting, runMode === "style"), { signal: ctl.signal, modelTier: "complex" });
+    const nd = Object.assign({}, d, {scenes: r && r.scenes});
+    if(!cleanScenes(nd).length) throw { code: "invalid_json" };
+    render(nd);
+    const res = await updateSaved(nd);
+    setStatus(res === "saved" ? "Scenes added and saved to your library." : res === "none" ? "Scenes added." : "Scenes added, but they could not be saved to your library.", res === "failed" ? "err" : "ok");
+  }catch(e){
+    const code = e && e.code;
+    if(code !== "cancelled") setStatus(ERR[code] || ERR.upstream_error, "err"); else setStatus("Stopped.");
+    if($("addscenes")) $("addscenes").disabled = false;
+  }finally{
+    $("go").disabled = !sample; $("stop").style.display = "none"; ctl = null;
+  }
+}
+
+const FB_CHIPS = ["Too dark", "Too bright or harsh", "Too fizzy", "Too muddy", "Too thin", "Needs more low end", "Less gain", "More gain", "Too much delay or reverb", "Too quiet in the solo"];
+function fbHtml(d){
+  if(!sample) return "";
+  const chips = FB_CHIPS.map(c => `<button type="button" class="fbchip" data-fb="${esc(c)}">${esc(c)}</button>`).join("");
+  const done = (d.refinements || []).length ? `<p class="note"><b>Adjustments so far:</b> ${d.refinements.map(esc).join("; ")}</p>` : "";
+  return `<div class="panel fbpanel"><h3>Not quite right? Tell it what you hear</h3>
+    <div class="fbchips">${chips}</div>
+    <div class="field" style="margin:10px 0 0"><input id="fbtext" autocomplete="off" placeholder="Or describe it, e.g. the solo is too thin, less delay"></div>
+    <div class="bar-actions"><button id="fbgo" type="button">Adjust this tone</button></div>
+    ${done}<p class="note">Only what you mention is changed. The rest of the chain stays as it is.</p></div>`;
+}
+async function refine(note){
+  if(!sample || !last || ctl) return;
+  if(shown && shown.inp) applyInputs(shown.inp);
+  const d = last, isStyle = runMode === "style", si = sceneIdx;
+  ctl = new AbortController();
+  $("go").disabled = true; if($("fbgo")) $("fbgo").disabled = true; $("stop").style.display = "inline-block";
+  setStatus("Adjusting the tone...", "", true);
+  try{
+    const prior = d.refinements || [];
+    const r = await sample.json(buildPrompt(isStyle ? null : (d.analysis || null), {draft:d, issues:lint(d), feedback:note, prior:prior}), {signal: ctl.signal, modelTier: "complex", cache: false});
+    if(!r || !Array.isArray(r.chain) || !r.chain.length) throw { code: "invalid_json" };
+    if(!Array.isArray(r.scenes) && Array.isArray(d.scenes) && JSON.stringify(r.chain.map(b => b && b.block)) === JSON.stringify(d.chain.map(b => b && b.block))) r.scenes = d.scenes;
+    const nd = Object.assign({}, d, r);
+    if(d.analysis) nd.analysis = d.analysis;
+    nd.refinements = prior.concat(note);
+    render(nd);
+    sceneIdx = si; drawScene();
+    const left = lint(nd).length;
+    const res = await updateSaved(nd);
+    setStatus("Adjusted: " + note + "." + (res === "saved" ? " Saved to your library." : res === "failed" ? " It could not be saved to your library." : "") + (left ? ` ${left} small thing${left === 1 ? "" : "s"} could not be fixed automatically; adjust by ear.` : ""), res === "failed" ? "err" : "ok");
+  }catch(e){
+    const code = e && e.code;
+    if(code !== "cancelled") setStatus(ERR[code] || ERR.upstream_error, "err"); else setStatus("Stopped.");
+  }finally{
+    $("go").disabled = !sample; if($("fbgo")) $("fbgo").disabled = false; $("stop").style.display = "none"; ctl = null;
+  }
+}
+
+function copy(text, okMsg){
+  const fallback = () => {
+    const ta = document.createElement("textarea");
+    ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    let done = false; try{ done = document.execCommand("copy"); }catch(e){}
+    ta.remove();
+    setStatus(done ? okMsg : "Copy was blocked. Select the text and copy it by hand.", done ? "ok" : "err");
+  };
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(() => setStatus(okMsg, "ok"), fallback);
+  } else fallback();
+}
+
+$("copyprompt").addEventListener("click", () => {
+  if(!inputOk()) return;
+  copy(buildPrompt(), "Prompt copied. Paste it into ChatGPT, Gemini or any chat.");
+});
+
+const ERR = {
+  not_granted: "Claude access was declined for this page. Reload and choose Allow to use the tone finder.",
+  sampling_disabled: "Claude isn't available for this account.",
+  rate_limited: "Too many requests or your usage limit was reached. Try again in a bit.",
+  session_expired: "Your session expired. Sign in again and retry.",
+  refused: "Claude declined that request. Try a different song or wording.",
+  invalid_json: "Claude's reply wasn't readable. Press Find the tone to try again.",
+  empty_completion: "Claude returned nothing. Try again.",
+  upstream_error: "Connection problem. Press Find the tone to try again."
+};
+
+let sample = null, ctl = null;
+(async () => {
+  try{ sample = await claude.use("sample"); }catch(e){ sample = null; }
+  if(!sample){
+    $("go").disabled = true;
+    setStatus("Open this page in Claude to use the built-in AI. You can still copy the prompt for ChatGPT or Gemini.", "err");
+  }
+})();
+
+async function findTone(force){
+  if(ctl) return;
+  if(!inputOk()) return;
+  ctl = new AbortController();
+  $("go").disabled = true;
+  try{
+    const ctx = libContext();
+    await Promise.race([libReadyP, new Promise(r => setTimeout(r, 4000))]);
+    if(!force){
+      const hit = libDocs.find(t => t.key && t.key === ctx.key);
+      let cached = null;
+      if(hit){ try{ cached = cleanResult(JSON.parse(hit.result)); }catch(err){ cached = null; } }
+      if(cached){
+        runMode = hit.kind; shown = {inp:ctx.inp, key:hit.key};
+        render(cached);
+        setStatus("Found in your library" + (hit.createdAt ? " (saved " + fmtAgo(hit.createdAt) + ")" : "") + ". Use Regenerate from scratch if you want a new one.", "ok");
+        return;
+      }
+    }
+    if(!sample){ setStatus("Claude is not available here, so a new tone can't be generated.", "err"); return; }
+    store.set("urtf_extras", $("extras").value);
+    $("stop").style.display = "inline-block";
+    const modeAtRun = getMode();
+    const opt = { signal: ctl.signal, modelTier: "complex", cache: false };
+    const max = $("accuracy").value !== "fast";
+    const doAnalysis = max && modeAtRun === "song";
+    const total = max ? (doAnalysis ? 3 : 2) : 1;
+    let step = 0;
+    const stepMsg = m => total > 1 ? `Step ${++step} of ${total}: ${m}` : m;
+    let analysis = null;
+    if(doAnalysis){
+      setStatus(stepMsg("working out the original rig..."), "", true);
+      try{ analysis = await sample.json(buildAnalysisPrompt(), opt); }
+      catch(e){ if(e && e.code === "cancelled") throw e; analysis = null; }
+      if(!analysis || typeof analysis !== "object" || Array.isArray(analysis)) analysis = null;
+    }
+    setStatus(stepMsg(force ? "starting over..." : "building the chain..."), "", true);
+    let d = await sample.json(buildPrompt(analysis), opt);
+    runMode = modeAtRun;
+    if(!d || !Array.isArray(d.chain)) throw { code: "invalid_json" };
+    if(analysis) d.analysis = analysis;
+    shown = {inp:ctx.inp, key:ctx.key};
+    render(d);
+    if(max){
+      setStatus(stepMsg(modeAtRun === "song" ? "checking the chain against the original..." : "checking the chain..."), "", true);
+      try{
+        const r = await sample.json(buildPrompt(analysis, {draft:d, issues:lint(d)}), opt);
+        if(r && Array.isArray(r.chain) && r.chain.length){
+          if(!Array.isArray(r.scenes) && Array.isArray(d.scenes) && JSON.stringify(r.chain.map(b => b && b.block)) === JSON.stringify(d.chain.map(b => b && b.block))) r.scenes = d.scenes;
+          d = Object.assign({}, d, r);
+          if(analysis) d.analysis = analysis;
+          render(d);
+        }
+      }catch(e){ if(e && e.code === "cancelled") throw e; }
+    }
+    const left = lint(d).length;
+    setStatus(left ? `Done. ${left} small thing${left === 1 ? "" : "s"} could not be fixed automatically; adjust by ear.` : "Done.", "ok");
+    const saved = await saveToLibrary(d, ctx);
+    const SAVED_MSG = {
+      saved: "Done. Saved to your library.",
+      replaced: "Done. Replaced the saved tone in your library.",
+      full: "Done. Your storage is full, so this one was not saved.",
+      failed: "Done. It could not be saved to your library this time."
+    };
+    if(SAVED_MSG[saved]) setStatus(SAVED_MSG[saved] + (left ? ` ${left} small thing${left === 1 ? "" : "s"} could not be fixed automatically; adjust by ear.` : ""), saved === "failed" || saved === "full" ? "err" : "ok");
+  }catch(e){
+    const code = e && e.code;
+    if(code !== "cancelled") setStatus(ERR[code] || ERR.upstream_error, "err");
+    else setStatus("Stopped.");
+  }finally{
+    $("go").disabled = !sample; $("stop").style.display = "none"; ctl = null;
+  }
+}
+$("go").addEventListener("click", () => findTone(false));
+$("stop").addEventListener("click", () => { if(ctl) ctl.abort(); });
+
+/* ---- My library: private to each viewer. Synced through the db capability when this viewer may write there, otherwise kept in this browser. ---- */
+let db = null, userNS = null, myId = "", backend = "none", dbCol = null, dbUnsub = null;
+let libDocs = [], shown = null, libResolve = () => {};
+const libReadyP = new Promise(res => { libResolve = res; });
+const LOCAL_KEY = "urtf_library_v1";
+const fmtAgo = ms => {
+  if(!ms) return "";
+  const s = Math.max(0, (Date.now() - ms) / 1000);
+  if(s < 60) return "just now";
+  if(s < 3600) return Math.floor(s / 60) + " min ago";
+  if(s < 86400) return Math.floor(s / 3600) + " h ago";
+  if(s < 604800) return Math.floor(s / 86400) + " d ago";
+  return new Date(ms).toLocaleDateString();
+};
+const normKey = v => String(v || "").toLowerCase().replace(/\s+/g, " ").trim();
+function libContext(){
+  const isS = getMode() === "style", st = isS ? getStyle() : null, g = $("guitar").value;
+  const title = isS ? st.name : $("song").value.trim();
+  const artist = isS ? "" : $("artist").value.trim();
+  const guitar = g.startsWith("Not sure") ? "" : g;
+  return {
+    mode:getMode(), part:$("part").value, guitar, title, artist,
+    key:[getMode(), normKey(title), normKey(artist), normKey(isS ? st.custom : ""), normKey($("part").value), normKey(guitar), $("detail").value].join("|") + ($("scenes").value !== "0" ? "|scenes:" + $("scenes").value : "") + extraKey(),
+    inp:{mode:getMode(), song:$("song").value, artist:$("artist").value, style:$("tonestyle").value, stylecustom:$("stylecustom").value, part:$("part").value, guitar:g, detail:$("detail").value, scenes:$("scenes").value, pickups:$("pickups").value, tuning:$("tuning").value, songinfo:$("songinfo").value, recording:$("recording").value, rig:$("rig").value}
+  };
+}
+const setSel = (sel, v) => {
+  if(v == null) return;
+  const o = [...sel.options].find(x => x.value === v || x.text === v);
+  if(o) sel.value = o.value;
+};
+function applyInputs(inp){
+  if(!inp || typeof inp !== "object") return;
+  try{
+    $(inp.mode === "style" ? "mode-style" : "mode-song").checked = true;
+    setSel($("scenes"), inp.scenes || "0"); scenesWas = $("scenes").value;
+    setMode(true);
+    if(inp.song != null) $("song").value = String(inp.song);
+    if(inp.artist != null) $("artist").value = String(inp.artist);
+    setSel($("tonestyle"), inp.style); updateStyleHint();
+    if(inp.stylecustom != null) $("stylecustom").value = String(inp.stylecustom);
+    setSel($("part"), inp.part); setSel($("guitar"), inp.guitar); setSel($("detail"), inp.detail);
+    setSel($("pickups"), inp.pickups);
+    ["tuning","songinfo","recording","rig"].forEach(k => { if(inp[k] != null) $(k).value = String(inp[k]); });
+  }catch(e){}
+}
+function cleanResult(d){
+  if(!d || typeof d !== "object" || !Array.isArray(d.chain)) return null;
+  d.chain = d.chain.filter(b => b && typeof b === "object");
+  ["guitar_tips","playing_tips","alternatives"].forEach(k => { if(!Array.isArray(d[k])) d[k] = []; });
+  return d;
+}
+const normDoc = (id, x) => ({
+  id:String(id), kind:x.kind === "style" ? "style" : "song", title:String(x.title || "Untitled"),
+  artist:String(x.artist || ""), part:String(x.part || ""), guitar:String(x.guitar || ""),
+  blocks:Array.isArray(x.blocks) ? x.blocks.map(String).slice(0, 40) : [],
+  result:typeof x.result === "string" ? x.result : "", key:String(x.key || ""),
+  inp:x.inp && typeof x.inp === "object" ? x.inp : null, createdAt:Number(x.createdAt) || 0,
+  scenes:Math.max(0, Math.min(8, parseInt(x.scenes, 10) || 0))
+});
+function libMsg(msg){ $("liblist").innerHTML = `<div class="empty">${esc(msg)}</div>`; $("libcount").textContent = ""; }
+const libFilter = () => { const r = document.querySelector('input[name="libfilter"]:checked'); return r ? r.value : "all"; };
+function renderLibrary(){
+  const q = $("libsearch").value.trim().toLowerCase(), f = libFilter();
+  const rows = libDocs.filter(t => (f === "all" || f === t.kind) &&
+    (!q || [t.title, t.artist, t.part, t.blocks.join(" ")].join(" ").toLowerCase().includes(q)));
+  $("libcount").textContent = libDocs.length ? `${libDocs.length}${libDocs.length >= 300 ? "+" : ""} tone${libDocs.length === 1 ? "" : "s"}` : "";
+  if(!rows.length){
+    $("liblist").innerHTML = `<div class="empty">${libDocs.length ? "No tones match that search." : "No tones yet. Every tone you generate is saved here."}</div>`;
+    return;
+  }
+  $("liblist").innerHTML = rows.map(t => {
+    const meta = [t.part, t.guitar, t.scenes ? t.scenes + " scenes" : "", fmtAgo(t.createdAt)].filter(Boolean).map(esc).join(" · ");
+    return `<div class="lib-item"><div class="li-top"><span class="li-title">${esc(t.title)}</span>${t.artist ? `<span class="li-artist">${esc(t.artist)}</span>` : ""}<span class="tag">${t.kind === "style" ? "Style" : "Song"}</span></div>
+      <div class="li-meta">${meta}</div>
+      <div class="li-chain">${esc(t.blocks.join(" → "))}</div>
+      <div class="li-actions"><button data-act="open" data-id="${esc(t.id)}">Open</button><button class="danger" data-act="del" data-id="${esc(t.id)}">Delete</button></div></div>`;
+  }).join("");
+}
+const localLoad = () => { try{ const a = JSON.parse(localStorage.getItem(LOCAL_KEY) || "[]"); return Array.isArray(a) ? a : []; }catch(e){ return []; } };
+function localSave(arr){ try{ localStorage.setItem(LOCAL_KEY, JSON.stringify(arr.slice(-300))); return true; }catch(e){ return false; } }
+function localRefresh(){
+  libDocs = localLoad().filter(x => x && x.id).map(x => normDoc(x.id, x)).sort((a, b) => b.createdAt - a.createdAt);
+  renderLibrary();
+}
+async function libWrite(rec, existingId){
+  if(backend === "db"){
+    if(existingId) await dbCol.doc(existingId).set(rec); else await dbCol.add(rec);
+    return;
+  }
+  const arr = localLoad();
+  const i = existingId ? arr.findIndex(x => x && x.id === existingId) : -1;
+  if(i >= 0) arr[i] = Object.assign({id:existingId}, rec);
+  else arr.push(Object.assign({id:"l" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6)}, rec));
+  if(!localSave(arr)) throw {code:"local_failed"};
+  localRefresh();
+}
+async function libRemove(id){
+  if(backend === "db"){ await dbCol.doc(id).delete(); return; }
+  if(!localSave(localLoad().filter(x => x && x.id !== id))) throw {code:"local_failed"};
+  localRefresh();
+}
+function switchToLocal(){
+  if(dbUnsub){ try{ dbUnsub(); }catch(e){} dbUnsub = null; }
+  backend = "local"; dbCol = null;
+  $("libnote").textContent = "Saved in this browser only. Clearing site data removes it.";
+  localRefresh();
+}
+async function saveToLibrary(d, ctx){
+  const rec = {
+    v:3, kind:ctx.mode, key:ctx.key, scenes:cleanScenes(d).length,
+    title:String(d.song || ctx.title || "Untitled").slice(0, 120),
+    artist:ctx.mode === "style" ? "" : String(d.artist || ctx.artist || "").slice(0, 120),
+    part:ctx.part, guitar:ctx.guitar, inp:ctx.inp,
+    blocks:(d.chain || []).map(b => String(b && b.block || "")).filter(Boolean).slice(0, 40),
+    result:JSON.stringify(d), createdAt:Date.now()
+  };
+  const old = ctx.key ? libDocs.find(t => t.key === ctx.key) : null;
+  try{
+    await libWrite(rec, old ? old.id : null);
+  }catch(e){
+    if(backend === "db" && e && e.code === "invalid_argument"){
+      switchToLocal();
+      try{ await libWrite(rec, null); }catch(e2){ return "failed"; }
+    } else {
+      return e && e.code === "quota_exceeded" ? "full" : "failed";
+    }
+  }
+  return old ? "replaced" : "saved";
+}
+// Writes new scenes back into the library entry the shown tone came from.
+async function updateSaved(d){
+  const old = shown && shown.key ? libDocs.find(t => t.key === shown.key) : null;
+  if(!old) return "none";
+  const rec = {v:3, kind:old.kind, key:old.key, title:old.title, artist:old.artist, part:old.part, guitar:old.guitar,
+    inp:old.inp, blocks:old.blocks, scenes:cleanScenes(d).length, result:JSON.stringify(d), createdAt:old.createdAt || Date.now()};
+  try{ await libWrite(rec, old.id); return "saved"; }catch(e){ return "failed"; }
+}
+function startDbLibrary(){
+  const timer = setTimeout(() => { $("libnote").textContent = "Can't reach your library yet. What you see may be out of date."; libResolve(); }, 10000);
+  dbUnsub = dbCol.orderBy("createdAt", "desc").limit(300).onSnapshot(snap => {
+    if(!snap.metadata.fromCache){
+      clearTimeout(timer);
+      if($("libnote").textContent.startsWith("Can't reach")) $("libnote").textContent = "Private to you and synced across your devices.";
+      libResolve();
+    }
+    libDocs = snap.docs.map(sd => normDoc(sd.id, sd.data() || {}));
+    renderLibrary();
+  }, err => {
+    clearTimeout(timer); libResolve();
+    libMsg(err && err.code === "revoked" ? "Access to your library ended." : "Could not load your library.");
+  });
+}
+$("libsearch").addEventListener("input", renderLibrary);
+document.querySelectorAll('input[name="libfilter"]').forEach(r => r.addEventListener("change", renderLibrary));
+$("liblist").addEventListener("click", async e => {
+  const b = e.target.closest("button[data-act]");
+  if(!b) return;
+  const t = libDocs.find(x => x.id === b.dataset.id);
+  if(!t) return;
+  if(b.dataset.act === "open"){
+    let d = null;
+    try{ d = cleanResult(JSON.parse(t.result)); }catch(err){ d = null; }
+    if(!d){ setStatus("That library entry can't be opened.", "err"); return; }
+    runMode = t.kind; shown = {inp:t.inp, key:t.key};
+    applyInputs(t.inp);
+    render(d);
+    setStatus("Opened from your library.", "ok");
+    $("result").scrollIntoView({behavior:"smooth", block:"start"});
+  } else if(b.dataset.act === "del"){
+    if(b.dataset.armed){
+      try{ await libRemove(t.id); }
+      catch(err){ setStatus("Could not delete that tone.", "err"); }
+    } else {
+      b.dataset.armed = "1"; b.textContent = "Tap again to delete"; b.classList.add("armed");
+      setTimeout(() => { if(b.isConnected){ delete b.dataset.armed; b.textContent = "Delete"; b.classList.remove("armed"); } }, 3500);
+    }
+  }
+});
+(async () => {
+  try{ userNS = await claude.use("user"); }catch(e){ userNS = null; }
+  let canWrite = null;
+  if(userNS){
+    try{ myId = (await userNS.id()) || ""; canWrite = await userNS.can("data.write"); }catch(e){}
+  }
+  try{ db = await claude.use("db"); }catch(e){ db = null; }
+  if(db && myId && canWrite !== false){
+    try{ dbCol = db.collection("data/users/" + myId); }catch(e){ dbCol = null; }
+  }
+  if(dbCol){
+    backend = "db";
+    $("libnote").textContent = "Private to you and synced across your devices.";
+    startDbLibrary();
+  } else {
+    backend = "local";
+    $("libnote").textContent = "Saved in this browser only. Clearing site data removes it.";
+    localRefresh(); libResolve();
+  }
+})();
+</script>
+
+
+</body></html>
